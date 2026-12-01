@@ -1,0 +1,301 @@
+/* 單字大冒險 — 五種模式共用一份 words.js */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  /* ---------- 儲存（localStorage 失效也能玩） ---------- */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+  let totalStars = store.get("stars", 0);
+  const mistakes = store.get("mistakes", {}); // { word: 次數 }
+  const addStars = n => { totalStars += n; store.set("stars", totalStars); $("#starTotal").textContent = totalStars; };
+  const miss = w => { mistakes[w.en] = (mistakes[w.en] || 0) + 1; store.set("mistakes", mistakes); };
+  const hit = w => { if (mistakes[w.en]) { mistakes[w.en] = Math.max(0, mistakes[w.en] - 0.5); store.set("mistakes", mistakes); } };
+  // 錯越多次的字越常出現
+  const weightedOrder = (words, n) => {
+    const pool = [];
+    words.forEach(w => { const k = 1 + Math.min(3, Math.ceil(mistakes[w.en] || 0)); for (let i = 0; i < k; i++) pool.push(w); });
+    const out = []; let last = null;
+    const base = shuffle(words); // 先保證每個字至少一次
+    base.forEach(w => out.push(w));
+    while (out.length < n) { const w = pool[Math.floor(Math.random() * pool.length)]; if (w !== last) { out.push(w); last = w; } }
+    return out.slice(0, n);
+  };
+
+  /* ---------- 發音與音效 ---------- */
+  let voice = null;
+  const pickVoice = () => {
+    const vs = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
+    voice = vs.find(v => /Samantha|Google US|Ava|Allison/i.test(v.name)) || vs[0] || null;
+  };
+  if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  const speak = (text, rate = 0.8) => {
+    if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = rate; if (voice) u.voice = voice;
+    speechSynthesis.speak(u);
+  };
+  let actx = null;
+  const tone = (freqs, dur = 0.12, type = "sine") => {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * dur;
+        o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur * 1.4);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur * 1.5);
+      });
+    } catch {}
+  };
+  const sfx = { ok: () => tone([660, 880, 1320]), bad: () => tone([300, 220], 0.15, "triangle"), win: () => tone([523, 659, 784, 1047, 1319], 0.13) };
+
+  const starBurst = (el) => {
+    const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+    for (let i = 0; i < 6; i++) {
+      const s = h("div", "fx", "⭐");
+      s.style.left = r.left + r.width / 2 - 24 + "px"; s.style.top = r.top + r.height / 2 - 24 + "px";
+      s.style.setProperty("--dx", (Math.random() * 240 - 120) + "px"); s.style.setProperty("--dy", (-80 - Math.random() * 160) + "px");
+      $("#starFx").appendChild(s); setTimeout(() => s.remove(), 950);
+    }
+  };
+
+  /* ---------- 圖片：有 images/<word>.png 就用，沒有就顯示 emoji＋中文 ---------- */
+  const imgOK = {};
+  const imgSrc = w => w.img || `images/${w.en}.png`;
+  const preload = words => Promise.all(words.map(w => new Promise(res => {
+    if (w.en in imgOK) return res();
+    const i = new Image(); i.onload = () => { imgOK[w.en] = true; res(); }; i.onerror = () => { imgOK[w.en] = false; res(); }; i.src = imgSrc(w);
+  })));
+  // showZh：沒圖時是否顯示中文（聽音選圖/拼字需要提示）
+  const picture = (w, cls = "card", showZh = true) => {
+    const c = h("div", cls);
+    if (imgOK[w.en]) { const i = h("img"); i.src = imgSrc(w); i.alt = ""; i.draggable = false; c.appendChild(i); }
+    else { c.appendChild(h("div", "emo", w.emoji || "❓")); if (showZh) c.appendChild(h("div", "zh", w.zh)); }
+    return c;
+  };
+
+  /* ---------- 畫面切換 ---------- */
+  const show = id => { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id)); };
+  let words = [], currentMode = null, cleanup = null, roundId = 0;
+  const stage = () => $("#stage");
+  const hud = html => { $("#hud").innerHTML = html; };
+  const stop = () => { roundId++; if (cleanup) { cleanup(); cleanup = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); };
+
+  const finish = (stars, text) => {
+    stop(); addStars(stars); sfx.win();
+    $("#resultEmoji").textContent = stars >= 8 ? "🏆" : stars >= 4 ? "🎉" : "💪";
+    $("#resultText").textContent = text;
+    $("#resultStars").textContent = stars ? "⭐".repeat(Math.min(stars, 15)) + (stars > 15 ? ` ×${stars}` : "") : "下次一定可以！";
+    show("result"); starBurst();
+  };
+
+  /* ===== 模式 0：單字卡 ===== */
+  function modeCards() {
+    let i = 0;
+    const render = () => {
+      const w = words[i], s = stage(); s.innerHTML = "";
+      hud(`<span>${i + 1} / ${words.length}</span>`);
+      const card = picture(w, "card flash", false);
+      card.onclick = () => speak(w.en);
+      s.appendChild(card);
+      s.appendChild(h("div", "flash-word", w.en));
+      s.appendChild(h("div", "flash-zh", w.zh));
+      const row = h("div", "row");
+      const prev = h("button", "btn alt", "⬅️"), say = h("button", "speak-btn", "🔊"), next = h("button", "btn", i === words.length - 1 ? "完成 ✅" : "➡️");
+      prev.onclick = () => { if (i > 0) { i--; render(); } };
+      say.onclick = () => speak(w.en);
+      next.onclick = () => { if (i < words.length - 1) { i++; render(); } else finish(1, "單字都看過了！"); };
+      row.append(prev, say, next); s.appendChild(row);
+      speak(w.en);
+    };
+    render();
+  }
+
+  /* ===== 模式 1：聽音選圖 ===== */
+  function modeListen() {
+    const rounds = weightedOrder(words, Math.max(8, words.length));
+    let r = 0, stars = 0;
+    const my = roundId;
+    const ask = () => {
+      if (my !== roundId) return;
+      if (r >= rounds.length) return finish(stars, `答對 ${stars} / ${rounds.length} 題`);
+      const target = rounds[r];
+      const opts = shuffle([target, ...shuffle(words.filter(w => w !== target)).slice(0, Math.min(3, words.length - 1))]);
+      hud(`<span>${r + 1} / ${rounds.length}</span><span>⭐ ${stars}</span>`);
+      const s = stage(); s.innerHTML = "";
+      const say = h("button", "speak-btn", "🔊"); say.onclick = () => speak(target.en);
+      s.appendChild(say);
+      const grid = h("div", "choices"); let locked = false, firstTry = true;
+      opts.forEach(w => {
+        const c = picture(w, "card", true);
+        c.setAttribute("role", "button"); c.dataset.en = w.en;
+        c.onclick = async () => {
+          if (locked) return;
+          if (w === target) {
+            locked = true; c.classList.add("ok"); sfx.ok(); starBurst(c);
+            if (firstTry) { stars++; hit(target); }
+            speak(target.en); await sleep(1100); r++; ask();
+          } else {
+            firstTry = false; miss(target); sfx.bad(); c.classList.remove("bad"); void c.offsetWidth; c.classList.add("bad");
+            await sleep(500); speak(target.en);
+          }
+        };
+        grid.appendChild(c);
+      });
+      s.appendChild(grid);
+      setTimeout(() => my === roundId && speak(target.en), 250);
+    };
+    ask();
+  }
+
+  /* ===== 模式 2：翻牌配對 ===== */
+  function modeMatch() {
+    const set = shuffle(words).slice(0, Math.min(6, words.length));
+    const cards = shuffle(set.flatMap(w => [{ w, kind: "pic" }, { w, kind: "word" }]));
+    let open = [], moves = 0, pairs = 0;
+    const upd = () => hud(`<span>步數 ${moves}</span><span>${pairs} / ${set.length} 對</span>`);
+    upd();
+    const s = stage(); s.innerHTML = "";
+    const grid = h("div", "match-grid"); s.appendChild(grid);
+    cards.forEach(c => {
+      const b = h("button", "flip"); b.dataset.en = c.w.en;
+      const inner = h("div", "inner");
+      const back = h("div", "face back", "❓");
+      const front = c.kind === "pic" ? picture(c.w, "face front card", false) : (() => { const f = h("div", "face front card"); f.appendChild(h("div", "en", c.w.en)); return f; })();
+      inner.append(back, front); b.appendChild(inner);
+      b.onclick = async () => {
+        if (b.classList.contains("open") || open.length >= 2) return;
+        b.classList.add("open"); speak(c.w.en); open.push({ b, c });
+        if (open.length === 2) {
+          moves++; upd();
+          const [a, d] = open;
+          if (a.c.w === d.c.w) {
+            await sleep(400); a.b.classList.add("done"); d.b.classList.add("done"); sfx.ok(); starBurst(d.b); hit(a.c.w);
+            pairs++; upd(); open = [];
+            if (pairs === set.length) { await sleep(700); const st = Math.max(1, set.length * 2 - Math.max(0, moves - set.length)); finish(Math.min(st, set.length + 2), `${moves} 步完成配對！`); }
+          } else {
+            await sleep(1000); sfx.bad(); a.b.classList.remove("open"); d.b.classList.remove("open"); open = [];
+          }
+        }
+      };
+      grid.appendChild(b);
+    });
+  }
+
+  /* ===== 模式 3：打地鼠 ===== */
+  function modeWhack() {
+    const s = stage(); s.innerHTML = "";
+    let time = 60, score = 0, combo = 0, target = null;
+    const my = roundId;
+    const top = h("div", "whack-target");
+    const say = h("button", "speak-btn", "🔊"); say.onclick = () => target && speak(target.en);
+    const label = h("div", null, "找出聽到的單字！");
+    top.append(say, label); s.appendChild(top);
+    const grid = h("div", "holes"); s.appendChild(grid);
+    const holes = Array.from({ length: 9 }, (_, i) => { const b = h("button", "hole"); b.dataset.i = i; grid.appendChild(b); return b; });
+    const upd = () => hud(`<span>⏱ ${time}</span><span>⭐ ${score}</span>${combo >= 2 ? `<span>🔥 ×${combo}</span>` : ""}`);
+    const newTarget = () => { target = words[Math.floor(Math.random() * words.length)]; speak(target.en); };
+    const popUp = () => {
+      const free = holes.filter(b => !b.classList.contains("up"));
+      if (!free.length) return;
+      const b = free[Math.floor(Math.random() * free.length)];
+      const showTarget = !holes.some(x => x.classList.contains("up") && x.dataset.en === target.en) && Math.random() < 0.5;
+      const w = showTarget ? target : words[Math.floor(Math.random() * words.length)];
+      b.innerHTML = ""; const m = picture(w, "mole card", true); b.appendChild(m); b.dataset.en = w.en;
+      requestAnimationFrame(() => b.classList.add("up"));
+      clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("up"), 1700);
+    };
+    holes.forEach(b => b.onclick = () => {
+      if (!b.classList.contains("up") || my !== roundId) return;
+      b.classList.remove("up"); clearTimeout(b._t);
+      if (b.dataset.en === target.en) {
+        combo++; score += combo >= 3 ? 2 : 1; sfx.ok(); starBurst(b); hit(target); newTarget();
+      } else {
+        combo = 0; time = Math.max(0, time - 3); sfx.bad(); miss(target); speak(target.en);
+      }
+      upd();
+    });
+    newTarget(); upd();
+    const popT = setInterval(popUp, 800);
+    const clock = setInterval(() => { time--; upd(); if (time <= 0) finish(score, `打到 ${score} 分！`); }, 1000);
+    cleanup = () => { clearInterval(popT); clearInterval(clock); holes.forEach(b => clearTimeout(b._t)); };
+  }
+
+  /* ===== 模式 4：拼字 ===== */
+  function modeSpell() {
+    const rounds = weightedOrder(words, words.length);
+    let r = 0, stars = 0;
+    const my = roundId;
+    const next = () => {
+      if (my !== roundId) return;
+      if (r >= rounds.length) return finish(stars, `拼對 ${stars} / ${rounds.length} 個字`);
+      const w = rounds[r], letters = w.en.split("");
+      let pos = 0, mistakesHere = 0;
+      hud(`<span>${r + 1} / ${rounds.length}</span><span>⭐ ${stars}</span>`);
+      const s = stage(); s.innerHTML = "";
+      const top = h("div", "row");
+      const pic = picture(w, "card spell-pic", true); pic.onclick = () => speak(w.en);
+      const say = h("button", "speak-btn", "🔊"); say.onclick = () => speak(w.en);
+      const hint = h("button", "btn alt", "💡 提示");
+      top.append(pic, say, hint); s.appendChild(top);
+      const slots = h("div", "slots"); letters.forEach(() => slots.appendChild(h("div", "slot"))); s.appendChild(slots);
+      let order = shuffle(letters.map((ch, i) => ({ ch, i })));
+      if (letters.length > 1 && order.every((o, k) => o.i === k)) order = order.reverse();
+      const tiles = h("div", "tiles"); s.appendChild(tiles);
+      const place = tile => {
+        tile.classList.add("used");
+        const sl = slots.children[pos]; sl.textContent = letters[pos]; sl.classList.add("filled"); pos++;
+        if (pos === letters.length) {
+          if (mistakesHere === 0) { stars++; hit(w); }
+          sfx.ok(); starBurst(slots); speak(w.en);
+          setTimeout(() => { r++; next(); }, 1300);
+        }
+      };
+      order.forEach(o => {
+        const t = h("button", "tile", o.ch);
+        t.onclick = () => {
+          if (t.classList.contains("used") || pos >= letters.length) return;
+          if (o.ch === letters[pos]) { tone([700 + pos * 60], 0.08); place(t); }
+          else { mistakesHere++; miss(w); sfx.bad(); t.classList.remove("bad"); void t.offsetWidth; t.classList.add("bad"); }
+        };
+        tiles.appendChild(t);
+      });
+      hint.onclick = () => {
+        if (pos >= letters.length) return;
+        mistakesHere++;
+        const t = [...tiles.children].find(b => !b.classList.contains("used") && b.textContent === letters[pos]);
+        if (t) place(t);
+      };
+      setTimeout(() => my === roundId && speak(w.en), 250);
+    };
+    next();
+  }
+
+  const MODES = {
+    cards: ["📖 單字卡", modeCards], listen: ["👂 聽音選圖", modeListen], match: ["🃏 翻牌配對", modeMatch],
+    whack: ["🔨 打地鼠", modeWhack], spell: ["🔤 拼字", modeSpell],
+  };
+  const start = async mode => {
+    stop(); currentMode = mode;
+    await preload(words);
+    $("#playTitle").textContent = MODES[mode][0];
+    show("play"); MODES[mode][1]();
+  };
+
+  /* ---------- 首頁 ---------- */
+  const sel = $("#weekSelect");
+  WEEKS.forEach((wk, i) => { const o = h("option"); o.value = i; o.textContent = wk.title; sel.appendChild(o); });
+  sel.value = Math.min(store.get("week", 0), WEEKS.length - 1);
+  const setWeek = () => { words = WEEKS[+sel.value].words; store.set("week", +sel.value); preload(words); };
+  sel.onchange = setWeek; setWeek();
+  $("#starTotal").textContent = totalStars;
+  document.querySelectorAll(".mode").forEach(b => b.onclick = () => start(b.dataset.mode));
+  $("#btnHome").onclick = () => { stop(); show("home"); };
+  $("#btnBack").onclick = () => show("home");
+  $("#btnAgain").onclick = () => start(currentMode);
+  document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
+})();

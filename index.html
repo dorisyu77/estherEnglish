@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="背單字">
+<meta name="theme-color" content="#ffd84d">
+<title>單字大冒險</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 首頁 -->
+  <section id="home" class="screen active">
+    <h1>🌈 單字大冒險</h1>
+    <div class="home-bar">
+      <select id="weekSelect" aria-label="選擇週次"></select>
+      <div class="star-total">⭐ <span id="starTotal">0</span></div>
+    </div>
+    <div class="modes">
+      <button class="mode m0" data-mode="cards"><span class="ic">📖</span>單字卡<small>先認識</small></button>
+      <button class="mode m1" data-mode="listen"><span class="ic">👂</span>聽音選圖<small>聽聽看</small></button>
+      <button class="mode m2" data-mode="match"><span class="ic">🃏</span>翻牌配對<small>記憶力</small></button>
+      <button class="mode m3" data-mode="whack"><span class="ic">🔨</span>打地鼠<small>手要快</small></button>
+      <button class="mode m4" data-mode="spell"><span class="ic">🔤</span>拼字<small>挑戰</small></button>
+    </div>
+  </section>
+
+  <!-- 遊戲畫面 -->
+  <section id="play" class="screen">
+    <header class="topbar">
+      <button class="btn-home" id="btnHome" aria-label="回首頁">🏠</button>
+      <div class="title" id="playTitle"></div>
+      <div class="hud" id="hud"></div>
+    </header>
+    <main id="stage"></main>
+  </section>
+
+  <!-- 結算 -->
+  <section id="result" class="screen">
+    <div class="result-box">
+      <div class="big" id="resultEmoji">🎉</div>
+      <h2 id="resultText">好棒！</h2>
+      <div class="result-stars" id="resultStars"></div>
+      <div class="result-btns">
+        <button class="btn" id="btnAgain">再玩一次</button>
+        <button class="btn alt" id="btnBack">回首頁</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="starFx"></div>
+</div>
+<script src="words.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
