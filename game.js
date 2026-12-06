@@ -40,6 +40,16 @@
     u.lang = "en-US"; u.rate = rate; if (voice) u.voice = voice;
     speechSynthesis.speak(u);
   };
+  // 依序唸多段（只在開頭打斷一次），例：先唸單字再唸句子
+  const speakSeq = (texts, rate = 0.8) => {
+    if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    texts.filter(Boolean).forEach(t => {
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = "en-US"; u.rate = rate; if (voice) u.voice = voice;
+      speechSynthesis.speak(u);
+    });
+  };
   let actx = null;
   const tone = (freqs, dur = 0.12, type = "sine") => {
     try {
@@ -80,7 +90,23 @@
 
   /* ---------- 畫面切換 ---------- */
   const show = id => { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id)); };
-  let words = [], currentMode = null, cleanup = null, roundId = 0;
+  let words = [], week = null, currentMode = null, cleanup = null, roundId = 0;
+  /* ---------- 跟唸句型：week.sentence 的 ___ 換成單字，母音開頭自動 a → an ---------- */
+  const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const sentenceFor = w => {
+    let tpl = w.sentence || (week && week.sentence);
+    if (!tpl) return null;
+    if (!tpl.includes("___")) return { text: tpl, html: esc(tpl) };
+    if (/^[aeiou]/i.test(w.en)) tpl = tpl.replace(/\b([Aa]) ___/, "$1n ___");
+    const [pre, post] = tpl.split("___");
+    return { text: pre + w.en + post, html: esc(pre) + "<b>" + esc(w.en) + "</b>" + esc(post) };
+  };
+  const sentenceRow = sent => {
+    const row = h("div", "sentence-row");
+    const t = h("div", "sentence", sent.html);
+    const say = h("button", "speak-btn small", "🔊"); say.setAttribute("aria-label", "唸句子"); say.onclick = () => speak(sent.text);
+    row.append(t, say); return row;
+  };
   const stage = () => $("#stage");
   const hud = html => { $("#hud").innerHTML = html; };
   const stop = () => { roundId++; if (cleanup) { cleanup(); cleanup = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); };
@@ -99,18 +125,20 @@
     const render = () => {
       const w = words[i], s = stage(); s.innerHTML = "";
       hud(`<span>${i + 1} / ${words.length}</span>`);
-      const card = picture(w, "card flash", false);
+      const sent = sentenceFor(w);
+      const card = picture(w, sent ? "card flash has-sent" : "card flash", false);
       card.onclick = () => speak(w.en);
       s.appendChild(card);
       s.appendChild(h("div", "flash-word", w.en));
       s.appendChild(h("div", "flash-zh", w.zh));
+      if (sent) s.appendChild(sentenceRow(sent));
       const row = h("div", "row");
       const prev = h("button", "btn alt", "⬅️"), say = h("button", "speak-btn", "🔊"), next = h("button", "btn", i === words.length - 1 ? "完成 ✅" : "➡️");
       prev.onclick = () => { if (i > 0) { i--; render(); } };
       say.onclick = () => speak(w.en);
       next.onclick = () => { if (i < words.length - 1) { i++; render(); } else finish(1, "單字都看過了！"); };
       row.append(prev, say, next); s.appendChild(row);
-      speak(w.en);
+      speakSeq([w.en, sent && sent.text]);
     };
     render();
   }
@@ -240,19 +268,28 @@
       const top = h("div", "row");
       const pic = picture(w, "card spell-pic", true); pic.onclick = () => speak(w.en);
       const say = h("button", "speak-btn", "🔊"); say.onclick = () => speak(w.en);
-      const hint = h("button", "btn alt", "💡 提示");
+      const hint = h("button", "btn alt hint-btn", "💡 按住看提示");
       top.append(pic, say, hint); s.appendChild(top);
-      const slots = h("div", "slots"); letters.forEach(() => slots.appendChild(h("div", "slot"))); s.appendChild(slots);
+      const slots = h("div", letters.length > 8 ? "slots long" : "slots"); letters.forEach(() => slots.appendChild(h("div", "slot"))); s.appendChild(slots);
       let order = shuffle(letters.map((ch, i) => ({ ch, i })));
       if (letters.length > 1 && order.every((o, k) => o.i === k)) order = order.reverse();
-      const tiles = h("div", "tiles"); s.appendChild(tiles);
+      const tiles = h("div", letters.length > 8 ? "tiles long" : "tiles"); s.appendChild(tiles);
       const place = tile => {
         tile.classList.add("used");
         const sl = slots.children[pos]; sl.textContent = letters[pos]; sl.classList.add("filled"); pos++;
         if (pos === letters.length) {
           if (mistakesHere === 0) { stars++; hit(w); }
-          sfx.ok(); starBurst(slots); speak(w.en);
-          setTimeout(() => { r++; next(); }, 1300);
+          sfx.ok(); starBurst(slots); hideGhost();
+          const sent = sentenceFor(w);
+          if (!sent) { speak(w.en); setTimeout(() => { r++; next(); }, 1300); return; }
+          // 有句型：顯示句子＋唸出來，等她跟唸完按「我唸好了」才下一題
+          hint.disabled = true; tiles.remove();
+          const done = h("div", "spell-done");
+          done.appendChild(sentenceRow(sent));
+          const go = h("button", "btn", "我唸好了 ➡️");
+          go.onclick = () => { if (my !== roundId) return; r++; next(); };
+          done.appendChild(go); s.appendChild(done);
+          setTimeout(() => my === roundId && speakSeq([w.en, sent.text]), 500);
         }
       };
       order.forEach(o => {
@@ -264,12 +301,22 @@
         };
         tiles.appendChild(t);
       });
-      hint.onclick = () => {
+      // 提示：按住時在空格裡淡淡顯示整個單字，放開就消失；字母仍要自己點（看過提示這題就不給星星）
+      let peeked = false;
+      const showGhost = e => {
+        if (e) e.preventDefault();
         if (pos >= letters.length) return;
-        mistakesHere++;
-        const t = [...tiles.children].find(b => !b.classList.contains("used") && b.textContent === letters[pos]);
-        if (t) place(t);
+        if (!peeked) { peeked = true; mistakesHere++; }
+        [...slots.children].forEach((sl, i) => {
+          if (i >= pos && !sl.querySelector(".ghost")) sl.appendChild(h("span", "ghost", letters[i]));
+        });
       };
+      const hideGhost = () => slots.querySelectorAll(".ghost").forEach(g => g.remove());
+      hint.addEventListener("pointerdown", e => { try { hint.setPointerCapture(e.pointerId); } catch {} showGhost(e); });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => hint.addEventListener(ev, hideGhost));
+      hint.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") showGhost(e); });
+      hint.addEventListener("keyup", hideGhost);
+      hint.addEventListener("contextmenu", e => e.preventDefault());
       setTimeout(() => my === roundId && speak(w.en), 250);
     };
     next();
@@ -290,7 +337,7 @@
   const sel = $("#weekSelect");
   WEEKS.forEach((wk, i) => { const o = h("option"); o.value = i; o.textContent = wk.title; sel.appendChild(o); });
   sel.value = Math.min(store.get("week", 0), WEEKS.length - 1);
-  const setWeek = () => { words = WEEKS[+sel.value].words; store.set("week", +sel.value); preload(words); };
+  const setWeek = () => { week = WEEKS[+sel.value]; words = week.words; store.set("week", +sel.value); preload(words); };
   sel.onchange = setWeek; setWeek();
   $("#starTotal").textContent = totalStars;
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => start(b.dataset.mode));

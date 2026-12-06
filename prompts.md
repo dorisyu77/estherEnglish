@@ -24,3 +24,19 @@ Cute flat vector illustration for a children's English flashcard, one little gir
 | dark.png | `A smiling boy with dark black hair, ` + 共用風格 |
 
 > 每週新單字：照「共用風格」＋一句描述該字特徵即可；請我產生新一週的 prompt 也行。
+
+---
+
+# Week 2 工作職位 Jobs（Figma MCP generate_image，gpt-image-2.5-flare，1024→縮 512）
+共用風格同上（"one character" 版，獸醫加 "with a dog"、美髮師兩人）。基準圖：`mechanic`。
+
+| 檔名 | Prompt 前段（後接共用風格） |
+|---|---|
+| mechanic.png | `A smiling young mechanic in blue overalls and cap holding a big wrench, standing next to a car tire, ` |
+| dentist.png | `A friendly dentist in a white coat and face mask holding a small dental mirror, with a big shiny white tooth beside her, ` |
+| firefighter.png | `A brave smiling firefighter in a red helmet and yellow-red fire suit spraying water from a fire hose, ` |
+| pilot.png | `A smiling pilot in a navy pilot uniform and captain hat with wings badge, standing in front of a small airplane, ` |
+| chef.png | `A smiling chef in a tall white chef hat and white chef jacket holding a frying pan and a wooden spoon, ` |
+| veterinarian.png | `A kind veterinarian (animal doctor) in a white coat with a stethoscope checking a happy little puppy, ` |
+| hairdresser.png | `A smiling hairdresser in an apron holding scissors and a comb, cutting the hair of a happy girl sitting in a salon chair, ` |
+| engineer.png | `A smiling engineer wearing a yellow hard hat and orange safety vest holding a rolled blueprint, with a few gears beside him, ` |

@@ -2,7 +2,23 @@
 // 新的一週：複製一整段 { title: ..., words: [...] }，貼在最上面，改單字即可。
 // en：英文（小寫）  zh：中文  emoji：還沒有圖片時顯示的小圖示（可省略）
 // 圖片放 images/ 資料夾，檔名 = 英文單字.png（例：images/hair.png），有圖就自動用圖。
+// sentence：跟著唸的句型（可省略），___ 會換成單字；母音開頭的字會自動把 "a ___" 改成 "an"。
+//           單一個字也可以寫自己的 sentence 蓋掉整句。
 const WEEKS = [
+  {
+    title: "Week 2 工作職位 Jobs",
+    sentence: "I want to be a ___.",
+    words: [
+      { en: "mechanic",     zh: "修車技師", emoji: "🔧" },
+      { en: "dentist",      zh: "牙醫",     emoji: "🦷" },
+      { en: "firefighter",  zh: "消防員",   emoji: "🚒" },
+      { en: "pilot",        zh: "飛行員",   emoji: "✈️" },
+      { en: "chef",         zh: "廚師",     emoji: "👩‍🍳" },
+      { en: "veterinarian", zh: "獸醫",     emoji: "🐶" },
+      { en: "hairdresser",  zh: "美髮師",   emoji: "💇‍♀️" },
+      { en: "engineer",     zh: "工程師",   emoji: "👷" },
+    ],
+  },
   {
     title: "Week 1 頭髮 Hair",
     words: [
