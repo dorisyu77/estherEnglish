@@ -75,7 +75,7 @@
 
   /* ---------- 圖片：有 images/<word>.png 就用，沒有就顯示 emoji＋中文 ---------- */
   const imgOK = {};
-  const imgSrc = w => w.img || `images/${w.en}.png`;
+  const imgSrc = w => w.img || `images/${w.en.trim().replace(/\s+/g, "-")}.png`; // 片語：空白→-（mop the floor → mop-the-floor.png）
   const preload = words => Promise.all(words.map(w => new Promise(res => {
     if (w.en in imgOK) return res();
     const i = new Image(); i.onload = () => { imgOK[w.en] = true; res(); }; i.onerror = () => { imgOK[w.en] = false; res(); }; i.src = imgSrc(w);
@@ -193,7 +193,7 @@
       const b = h("button", "flip"); b.dataset.en = c.w.en;
       const inner = h("div", "inner");
       const back = h("div", "face back", "❓");
-      const front = c.kind === "pic" ? picture(c.w, "face front card", false) : (() => { const f = h("div", "face front card"); f.appendChild(h("div", "en", c.w.en)); return f; })();
+      const front = c.kind === "pic" ? picture(c.w, "face front card", false) : (() => { const f = h("div", "face front card"); f.appendChild(h("div", c.w.en.length > 10 ? "en long" : "en", c.w.en)); return f; })();
       inner.append(back, front); b.appendChild(inner);
       b.onclick = async () => {
         if (b.classList.contains("open") || open.length >= 2) return;
@@ -262,7 +262,11 @@
       if (my !== roundId) return;
       if (r >= rounds.length) return finish(stars, `拼對 ${stars} / ${rounds.length} 個字`);
       const w = rounds[r], letters = w.en.split("");
+      const isGap = i => letters[i] === " "; // 片語的空白：預先留好、不用拼
+      const nLetters = letters.filter(ch => ch !== " ").length;
+      const size = nLetters > 11 ? " xl" : nLetters > 8 ? " long" : "";
       let pos = 0, mistakesHere = 0;
+      const skipGaps = () => { while (pos < letters.length && isGap(pos)) pos++; };
       hud(`<span>${r + 1} / ${rounds.length}</span><span>⭐ ${stars}</span>`);
       const s = stage(); s.innerHTML = "";
       const top = h("div", "row");
@@ -270,13 +274,20 @@
       const say = h("button", "speak-btn", "🔊"); say.onclick = () => speak(w.en);
       const hint = h("button", "btn alt hint-btn", "💡 按住看提示");
       top.append(pic, say, hint); s.appendChild(top);
-      const slots = h("div", letters.length > 8 ? "slots long" : "slots"); letters.forEach(() => slots.appendChild(h("div", "slot"))); s.appendChild(slots);
-      let order = shuffle(letters.map((ch, i) => ({ ch, i })));
-      if (letters.length > 1 && order.every((o, k) => o.i === k)) order = order.reverse();
-      const tiles = h("div", letters.length > 8 ? "tiles long" : "tiles"); s.appendChild(tiles);
+      // 空格依「字」分組，片語太長時只會在字與字之間換行
+      const slots = h("div", "slots" + size); const slotEls = [];
+      let group = h("div", "slot-word"); slots.appendChild(group);
+      letters.forEach(ch => {
+        if (ch === " ") { const g = h("div", "slot gap"); slots.appendChild(g); slotEls.push(g); group = h("div", "slot-word"); slots.appendChild(group); }
+        else { const sl = h("div", "slot"); group.appendChild(sl); slotEls.push(sl); }
+      });
+      s.appendChild(slots);
+      let order = shuffle(letters.map((ch, i) => ({ ch, i })).filter(o => o.ch !== " "));
+      if (order.length > 1 && order.every((o, k) => k === 0 || o.i > order[k - 1].i)) order = order.reverse();
+      const tiles = h("div", "tiles" + size); s.appendChild(tiles);
       const place = tile => {
         tile.classList.add("used");
-        const sl = slots.children[pos]; sl.textContent = letters[pos]; sl.classList.add("filled"); pos++;
+        const sl = slotEls[pos]; sl.textContent = letters[pos]; sl.classList.add("filled"); pos++; skipGaps();
         if (pos === letters.length) {
           if (mistakesHere === 0) { stars++; hit(w); }
           sfx.ok(); starBurst(slots); hideGhost();
@@ -296,7 +307,7 @@
         const t = h("button", "tile", o.ch);
         t.onclick = () => {
           if (t.classList.contains("used") || pos >= letters.length) return;
-          if (o.ch === letters[pos]) { tone([700 + pos * 60], 0.08); place(t); }
+          if (o.ch === letters[pos]) { tone([700 + pos * 40], 0.08); place(t); }
           else { mistakesHere++; miss(w); sfx.bad(); t.classList.remove("bad"); void t.offsetWidth; t.classList.add("bad"); }
         };
         tiles.appendChild(t);
@@ -307,8 +318,8 @@
         if (e) e.preventDefault();
         if (pos >= letters.length) return;
         if (!peeked) { peeked = true; mistakesHere++; }
-        [...slots.children].forEach((sl, i) => {
-          if (i >= pos && !sl.querySelector(".ghost")) sl.appendChild(h("span", "ghost", letters[i]));
+        slotEls.forEach((sl, i) => {
+          if (i >= pos && !isGap(i) && !sl.querySelector(".ghost")) sl.appendChild(h("span", "ghost", letters[i]));
         });
       };
       const hideGhost = () => slots.querySelectorAll(".ghost").forEach(g => g.remove());
@@ -345,4 +356,12 @@
   $("#btnBack").onclick = () => show("home");
   $("#btnAgain").onclick = () => start(currentMode);
   document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
+
+  /* ---------- 給小房間（room.js）用：星星錢包與共用工具 ---------- */
+  window.Game = {
+    $, h, store, sfx, tone, speak, starBurst, show,
+    stars: () => totalStars,
+    spend: n => { if (totalStars < n) return false; addStars(-n); return true; },
+    sentences: () => words.map(w => sentenceFor(w)?.text || w.en),
+  };
 })();
