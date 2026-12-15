@@ -8,7 +8,7 @@
   /* ---------- 儲存（localStorage 失效也能玩） ---------- */
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} window.Auth && Auth.changed(k); }, // 有登入就同步到試算表
   };
   let totalStars = store.get("stars", 0);
   const mistakes = store.get("mistakes", {}); // { word: 次數 }
