@@ -96,3 +96,19 @@ Cute flat vector illustration for a children's English flashcard, one little gir
 | food-cookie | `A single cute round chocolate chip cookie, no face` |
 | food-pudding | `A single cute wobbly custard pudding with brown caramel on top on a small white plate, no face` |
 | food-cake | `A single cute slice of strawberry shortcake with white cream layers and a red strawberry on top, no face` |
+
+---
+
+# Week 4 家裡 House（Figma MCP generate_image，gpt-image-2.5-flare，1024→縮 512）
+單字在試算表 `words` 頁籤。物品圖不放人物；共用尾段：`single object, Cute flat vector illustration for a children's English flashcard, simple shapes, soft pastel colors, thick clean outlines, centered, plain white background, no text, no letters, square 1:1`。基準圖：`pillow`。
+
+| 檔名 | Prompt 前段（後接共用尾段） |
+|---|---|
+| pillow.png | `A big fluffy white pillow with a soft light blue pillowcase, ` |
+| rice-cooker.png | `A cute Taiwanese-style electric rice cooker (red-orange round pot with a lid and handles), ` |
+| mirror.png | `An oval wall mirror with a light wooden frame and a shiny light blue glass surface with sparkle highlights, ` |
+| laundry-basket.png | `A woven laundry basket with handles, filled with colorful clothes (a T-shirt and socks poking out), ` |
+| curtain.png | `A window with soft pink curtains hanging from a curtain rod, the curtains are the focus of the picture, `（不加 single object） |
+| hanger.png | `A simple clothes hanger (light wooden hanger with a silver hook), empty, ` |
+| air-conditioner.png | `A white wall-mounted split air conditioner blowing cool air, light blue wavy wind lines and small snowflakes coming out, ` |
+| remote-control.png | `A TV remote control with colorful round buttons (a red power button and arrow buttons), `（尾段加 no numbers） |

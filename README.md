@@ -19,6 +19,7 @@
 ## 目前單元
 | 週次 | 主題 | 句型 | 單字來源 |
 |---|---|---|---|
+| Week 4 | 家裡 House | There is a ___ in my house. | 老師的 Wordwall「house voc」＋試算表 words 頁籤 |
 | Week 3 | 家事 Chores（片語） | I ___ every day. | 老師的 Wordwall「chores voc」 |
 | Week 2 | 工作職位 Jobs | I want to be a ___. | 老師的 Wordwall「JOBS VOB」填字遊戲 |
 | Week 1 | 頭髮 Hair | （無） | 課本 |
