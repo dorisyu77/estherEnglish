@@ -73,5 +73,7 @@
    - 免費帳號的 private repo 不能開 Pages，要把 repo 設成 public（或升級 GitHub Pro）。
 
 ## 小提醒
-- iPad 若沒有聲音：確認側邊靜音鍵關閉、音量打開。發音用系統內建英文語音。
+- iPad 若沒有聲音：確認側邊靜音鍵關閉、音量打開。
+- 切到別的 App／鎖屏再回來：**點一下畫面**聲音就會恢復，不用再登出重登。
+- 改完聲音相關程式，跑同層 `../verify/`（不進 git）：標準見 `verify/README.md`，迴圈規則見 `verify/LOOP.md`。
 - `screenshots/`、`figma-originals/` 不進 git（見 `.gitignore`），只留在本機。

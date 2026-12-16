@@ -27,16 +27,16 @@
   };
 
   /* ---------- 發音與音效 ---------- */
-  let voice = null;
+  // 每次唸都重新拿 voice：iPad 從背景回來後，之前拿到的 voice 物件會失效（用了就沒聲音）
   const pickVoice = () => {
     const vs = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
-    voice = vs.find(v => /Samantha|Google US|Ava|Allison/i.test(v.name)) || vs[0] || null;
+    return vs.find(v => /Samantha|Google US|Ava|Allison/i.test(v.name)) || vs[0] || null;
   };
-  if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
   // 內建語音唸一段，唸完才 resolve（最多等 8 秒，避免 iPad 偶爾不回 onend 卡住）
   const tts = (text, rate = 0.8) => new Promise(res => {
     if (!("speechSynthesis" in window)) return res();
-    const u = new SpeechSynthesisUtterance(text);
+    try { speechSynthesis.resume(); } catch {}
+    const u = new SpeechSynthesisUtterance(text), voice = pickVoice();
     u.lang = "en-US"; u.rate = rate; if (voice) u.voice = voice;
     const t = setTimeout(res, 8000); u.onend = u.onerror = () => { clearTimeout(t); res(); };
     speechSynthesis.speak(u);
@@ -49,10 +49,21 @@
     texts.filter(Boolean).reduce((p, t) => p.then(() => tts(t, rate)), Promise.resolve());
   };
   const speak = (text, rate = 0.8) => speakSeq([text], rate);
+  // 音效：AudioContext 只能在點擊當下建立／恢復；iPad 切背景回來會變 interrupted，要在下一次點擊 resume。
   let actx = null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const wakeAudio = () => {
+    if (!AC) return;
+    try {
+      if (!actx || actx.state === "closed") actx = new AC();
+      if (actx.state !== "running") actx.resume().catch(() => {});
+    } catch {}
+  };
+  ["touchend", "click", "keydown"].forEach(ev => addEventListener(ev, wakeAudio, { capture: true }));
   const tone = (freqs, dur = 0.12, type = "sine") => {
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (!actx) wakeAudio();
+      if (actx.state !== "running") actx.resume().catch(() => {});
       freqs.forEach((f, i) => {
         const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * dur;
         o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur * 1.4);

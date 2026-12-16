@@ -25,11 +25,23 @@
   let unlocked = false;
   const unlock = () => {
     if (unlocked) return; unlocked = true;
-    if ("speechSynthesis" in window) { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch {} }
+    if ("speechSynthesis" in window) {
+      try { speechSynthesis.resume(); } catch {} // iPad 從背景回來，內建語音會卡在暫停
+      try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch {}
+    }
     if (audio.src && !audio.paused) return; // 這一下點擊本來就在播了
     audio.src = silent; audio.play().catch(() => { unlocked = false; });
   };
   ["touchend", "click", "keydown"].forEach(ev => addEventListener(ev, unlock, { capture: true }));
+  // iPad 切到背景／鎖屏／從 bfcache 回來，音訊會被系統中斷、解鎖失效（以前要登出重整才有聲音）。
+  // 回到前景就把狀態清掉，下一次點擊重新解鎖。
+  const relock = () => {
+    stop(); unlocked = false;
+    if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch {} }
+  };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") relock(); });
+  addEventListener("pageshow", e => { if (e.persisted) relock(); });
+  addEventListener("pagehide", () => { unlocked = false; });
 
   /* ---------- 錄音清單與下載 ---------- */
   const loadList = () => !hasApi() ? Promise.resolve() :
