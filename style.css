@@ -326,6 +326,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #recorder { background: #fdf8ec; color: #3b2f2f; --ink: #3b2f2f; }
 #recorder.active { height: 100vh; height: 100dvh; } /* 清單在畫面裡捲，不撐高整頁 */
 .rec-tip { font-size: 18px; margin: 0 0 12px; background: #fff; padding: 10px 16px; border-radius: 16px; box-shadow: var(--shadow); }
+.rec-note { display: block; margin-top: 6px; font-size: 15px; color: #b5532a; font-weight: bold; }
 .rec-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 24px; -webkit-overflow-scrolling: touch; }
 .rec-row { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 18px; padding: 8px 10px 8px 16px; box-shadow: var(--shadow); border: 3px solid transparent; }
 .rec-row.done { border-color: var(--green); }
