@@ -8,12 +8,20 @@
 <meta name="apple-mobile-web-app-title" content="背單字">
 <meta name="theme-color" content="#ffd84d">
 <title>單字大冒險</title>
+<link rel="apple-touch-icon" id="appleIcon" href="images/icon/icon-180.png">
+<link rel="icon" id="favIcon" type="image/png" href="images/icon/icon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
 <script>
   // 季節背景：每年 12 月自動換聖誕版（首頁＋題目畫面），1/1 起自動換回。?season=xmas / ?season=none 可強制切換。
   (function () {
     var q = new URLSearchParams(location.search).get("season");
     var season = q === "xmas" || q === "none" ? q : (new Date().getMonth() === 11 ? "xmas" : "none");
-    if (season === "xmas") document.documentElement.dataset.season = "xmas";
+    if (season === "xmas") {
+      document.documentElement.dataset.season = "xmas";
+      // 主畫面 icon 也換聖誕帽版（iPad 只在「加入主畫面」當下抓一次）
+      document.getElementById("appleIcon").href = "images/icon/icon-xmas-180.png";
+      document.getElementById("favIcon").href = "images/icon/icon-xmas-32.png";
+    }
   })();
 </script>
 <link rel="stylesheet" href="style.css">
