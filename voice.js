@@ -1,17 +1,17 @@
-/* 發音：媽媽錄音 → Kokoro 預錄 mp3（audio/kk/）→ iPad 內建語音
- * - 錄音存在 Google 雲端（apps-script/Code.gs 的 voices / voice / saveVoice），下載過的存進 Cache Storage。
+/* 發音：媽媽錄音 → iPad 內建語音（Kokoro 預錄 mp3 已關閉，見 USE_KOKORO）
+ * - 錄音只存在這台裝置的 IndexedDB（voice-local / rec），不上傳雲端；換裝置或清 Safari 資料就沒了。
  * - Kokoro mp3 由 tools/kokoro-tts.py 在 Mac 產生，audio/kk/index.json 是「文字 → 檔名」對照。
  * - key 規則要跟 tools/kokoro-tts.py、Code.gs 一致：小寫、只留 a-z 0-9 ' 和空白。 */
 (() => {
   const key = t => String(t || "").toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
   const audio = new Audio(); audio.preload = "auto";
-  let kk = {}, rec = {}, seq = 0;          // rec: { key: { id, t } }
-  const urls = {};                          // 錄音 id → blob URL
-  const pending = {};                       // 錄音 id → 下載中的 Promise
-  const CACHE = "voice-v1";
-  const hasApi = () => typeof SHEET_API !== "undefined" && SHEET_API && window.Auth && Auth.session();
+  let kk = {}, rec = {}, seq = 0;          // rec: { key: { t } }
+  const urls = {};                          // key → blob URL（啟動時一次建好，播放時同步拿得到）
 
-  fetch("audio/kk/index.json").then(r => r.ok ? r.json() : {}).then(j => { kk = j || {}; }).catch(() => {});
+  // 2026-12-16：使用者覺得 Kokoro 發音怪，改回第一版的 iPad 內建語音（Samantha）。
+  // 想再開 Kokoro：把 USE_KOKORO 改成 true（mp3 檔都還在 audio/kk/）。
+  const USE_KOKORO = false;
+  if (USE_KOKORO) fetch("audio/kk/index.json").then(r => r.ok ? r.json() : {}).then(j => { kk = j || {}; }).catch(() => {});
 
   // iOS：第一次觸控時用同一個 Audio 播一段靜音，之後 setTimeout 裡自動唸才不會被擋
   const silent = (() => {
@@ -43,51 +43,36 @@
   addEventListener("pageshow", e => { if (e.persisted) relock(); });
   addEventListener("pagehide", () => { unlocked = false; });
 
-  /* ---------- 錄音清單與下載 ---------- */
-  const loadList = () => !hasApi() ? Promise.resolve() :
-    Auth.api("voices", Auth.session()).then(r => {
-      if (!r.ok) return;
-      rec = {}; r.voices.forEach(v => { rec[v.key] = { id: v.id, t: v.t }; });
-      cleanCache();
-    }).catch(() => {});
-  const ready = loadList();
-  const cacheUrl = id => new URL(`__voice/${id}`, location.href).href;
-  const cleanCache = async () => {
-    if (!("caches" in window)) return;
-    try {
-      const c = await caches.open(CACHE), keep = new Set(Object.values(rec).map(v => cacheUrl(v.id)));
-      (await c.keys()).forEach(req => { if (!keep.has(req.url)) c.delete(req); });
-    } catch {}
-  };
-  const b64Blob = (data, mime) => { const s = atob(data), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: mime }); };
-  const fetchRec = id => {
-    if (urls[id]) return Promise.resolve(urls[id]);
-    if (pending[id]) return pending[id];
-    return pending[id] = (async () => {
-      let blob = null;
-      try { const c = await caches.open(CACHE), hit = await c.match(cacheUrl(id)); if (hit) blob = await hit.blob(); } catch {}
-      if (!blob && hasApi()) {
-        const r = await Auth.api("voice", { ...Auth.session(), id });
-        if (r.ok) {
-          blob = b64Blob(r.data, r.mime);
-          try { (await caches.open(CACHE)).put(cacheUrl(id), new Response(blob, { headers: { "Content-Type": r.mime } })); } catch {}
-        }
-      }
-      if (!blob) return null;
-      return urls[id] = URL.createObjectURL(blob);
-    })().catch(() => null).finally(() => { delete pending[id]; });
-  };
-  // 進遊戲前先把這一週的錄音抓下來，播放時就不用等
-  const prefetch = texts => ready.then(() => texts.forEach(t => { const r = rec[key(t)]; if (r) fetchRec(r.id); }));
+  /* ---------- 本機錄音（IndexedDB） ---------- */
+  const DB = "voice-local", STORE = "rec";
+  const openDb = () => new Promise((res, rej) => {
+    if (!("indexedDB" in window)) return rej(new Error("這個瀏覽器不能存錄音"));
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = (mode, fn) => openDb().then(db => new Promise((res, rej) => {
+    const t = db.transaction(STORE, mode), st = t.objectStore(STORE), out = fn(st);
+    t.oncomplete = () => { db.close(); res(out && "result" in out ? out.result : undefined); };
+    t.onerror = t.onabort = () => { db.close(); rej(t.error || new Error("存檔失敗")); };
+  }));
+  const setUrl = (k, blob) => { if (urls[k]) URL.revokeObjectURL(urls[k]); urls[k] = URL.createObjectURL(blob); };
+  const ready = openDb().then(db => new Promise(res => {
+    const out = {}, cur = db.transaction(STORE, "readonly").objectStore(STORE).openCursor();
+    cur.onsuccess = () => { const c = cur.result; if (c) { out[c.key] = c.value; c.continue(); } else { db.close(); res(out); } };
+    cur.onerror = () => { db.close(); res(out); };
+  })).then(all => {
+    Object.entries(all).forEach(([k, v]) => { if (v && v.blob) { rec[k] = { t: v.t }; setUrl(k, v.blob); } });
+  }).catch(() => {});
+  const prefetch = () => ready; // 錄音都在本機，啟動時已載入
 
   /* ---------- 播放 ---------- */
   // 重要：iPad 只允許「在點擊當下、同步」呼叫 audio.play()／speechSynthesis.speak()。
   // 所以第一段一定要同步開始播（中間不能有 await），後面幾段接在 onended 之後播（同一個 Audio 已解鎖）。
-  const timeout = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
-  // 不用等就知道的音源：已下載的錄音 → Kokoro mp3
+  // 不用等就知道的音源：本機錄音 →（Kokoro mp3，目前關閉）
   const sourceNow = t => {
-    const k = key(t), r = rec[k];
-    if (r && urls[r.id]) return urls[r.id];
+    const k = key(t);
+    if (urls[k]) return urls[k];
     if (kk[k]) return "audio/kk/" + kk[k];
     return null;
   };
@@ -103,8 +88,6 @@
     const fallback = () => (my === seq ? tts(t) : undefined);
     const now = sourceNow(t);
     if (now) return playSrc(now, my).catch(fallback);
-    const r = rec[key(t)];
-    if (r) return timeout(fetchRec(r.id), 1500).then(u => my !== seq ? null : (u ? playSrc(u, my).catch(fallback) : fallback()));
     return tts(t);
   };
   // texts 依序唸；tts(text) 是內建語音、要回傳唸完的 Promise
@@ -115,24 +98,26 @@
   };
 
   /* ---------- 給錄音畫面用 ---------- */
+  // blob 有值＝存（同一個字只留最新一份）；null＝刪除。只寫本機，不連網。
   const save = async (text, blob) => {
     const k = key(text);
-    const data = blob ? await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] || ""); fr.readAsDataURL(blob); }) : "";
-    const r = await Auth.api("saveVoice", { ...Auth.session(), key: k, mime: blob ? blob.type : "", data });
-    if (!r.ok) throw new Error(r.error || "存檔失敗");
-    const old = rec[k];
-    if (old && urls[old.id]) { URL.revokeObjectURL(urls[old.id]); delete urls[old.id]; }
-    if (r.voice) {
-      rec[k] = { id: r.voice.id, t: r.voice.t };
-      urls[r.voice.id] = URL.createObjectURL(blob);
-      try { (await caches.open(CACHE)).put(cacheUrl(r.voice.id), new Response(blob, { headers: { "Content-Type": blob.type } })); } catch {}
-    } else delete rec[k];
-    cleanCache();
+    if (!k) throw new Error("單字格式不對");
+    await ready;
+    if (blob) {
+      const t = Date.now();
+      await tx("readwrite", st => st.put({ blob, mime: blob.type, t }, k));
+      rec[k] = { t }; setUrl(k, blob);
+    } else {
+      await tx("readwrite", st => st.delete(k));
+      delete rec[k]; if (urls[k]) { URL.revokeObjectURL(urls[k]); delete urls[k]; }
+    }
   };
 
   window.Voice = {
     key, play, stop, prefetch, save, ready,
-    canRecord: () => !!hasApi() && !!navigator.mediaDevices && typeof MediaRecorder !== "undefined",
+    // 只播本機錄音（錄完回放用）：播得出來回 true，被擋回 false
+    playLocal: t => { stop(); const u = urls[key(t)]; return u ? playSrc(u, seq).then(() => true, () => false) : Promise.resolve(false); },
+    canRecord: () => !!navigator.mediaDevices && !!navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined" && "indexedDB" in window,
     has: t => key(t) in rec, hasAI: t => key(t) in kk,
   };
 })();

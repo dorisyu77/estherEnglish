@@ -42,10 +42,12 @@
 - 主畫面 App icon：12 月「加入主畫面」會拿到三隻寵物戴聖誕帽的版本，其他月份是一般版。iPad 只在加入當下抓 icon，要換請刪掉捷徑重新加入。
 
 ## 發音
-- 播放順序：**媽媽錄音 → Kokoro AI 語音（audio/kk/）→ iPad 內建語音**。哪一層沒有這個字，就往下一層找。
-- 錄音：登入後，首頁帳號旁按「🎙️ 錄音」，逐字按 ● 錄、再按一次停止。
-  - 錄音存在你的 Google 雲端硬碟「單字大冒險-錄音」資料夾，不公開。
-  - 第一次用之前，要先把 `apps-script/Code.gs` 貼到 Apps Script，再部署成新版本，並同意「Google 雲端硬碟」授權。
+- 播放順序：**媽媽錄音 → iPad 內建語音**（跟第一版一樣的 Samantha 聲音）。沒錄音的字就用內建語音。
+- Kokoro AI 語音目前**關閉**（2026-12-16 覺得發音怪）；mp3 還留在 `audio/kk/`，要再開就把 `voice.js` 的 `USE_KOKORO` 改成 `true`。
+- 錄音：登入後，首頁帳號旁按「🎙️ 錄音」，逐字按 ● 錄、再按一次停止，錄完會自動回放一次（沒聲音就按 ▶）。
+  - 錄音**只存在錄的那台 iPad（那個瀏覽器）**，不上傳雲端；登出不會刪掉。
+  - 換 iPad、刪掉 Safari 網站資料，錄音就沒了，要重錄。
+  - 以前存到 Google 雲端「單字大冒險-錄音」的檔案不再使用（`apps-script/Code.gs` 的錄音功能保留但沒在用）。
 - Kokoro AI 語音：免費、開源，在 Mac 上產生 mp3。每週在試算表加了新字之後，跑一次再 push：
   `tools/.venv/bin/python tools/kokoro-tts.py`（只會補還沒有的字）。
   - 第一次安裝：`python3.14 -m venv tools/.venv && tools/.venv/bin/pip install --ignore-requires-python kokoro-onnx`。

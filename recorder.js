@@ -1,4 +1,5 @@
-/* 錄我的聲音：逐字錄音 → 上傳 Google 雲端（voice.js 的 Voice.save）。只有登入、而且瀏覽器能錄音時才出現。 */
+/* 錄我的聲音：逐字錄音 → 只存這台裝置（voice.js 的 Voice.save → IndexedDB）。瀏覽器能錄音時才出現。
+ * iPad 重點：錄完一定要先關麥克風再播放，不然 iOS 停在「錄音模式」，回放會沒聲音／很小聲。 */
 (() => {
   const G = window.Game, V = window.Voice;
   const { $, h } = G;
@@ -9,12 +10,13 @@
   const MAX_MS = 6000;
   let stream = null, active = null; // active: { row, mr, chunks, timer }
   const pickMime = () => ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+  // 每段錄音各自開一條麥克風 stream，錄完就關（不重用，避免換字時關到新那條）
   const getStream = async () => {
-    if (stream && stream.active) return stream;
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    // 不開 echoCancellation／noiseSuppression：iOS 會因此切到通話模式、壓低之後的播放音量
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     return stream;
   };
-  const release = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const release = (s = stream) => { if (s) s.getTracks().forEach(t => t.stop()); if (s === stream) stream = null; };
 
   const setState = (row, text) => {
     const done = V.has(text);
@@ -40,14 +42,14 @@
     mr.onstop = async () => {
       if (active && active.mr === mr) { clearTimeout(active.timer); active = null; }
       row.classList.remove("recording"); row.querySelector(".rec-btn").textContent = "●";
+      release(s); // 先關麥克風，iOS 才會回到正常播放模式
       const blob = new Blob(chunks, { type: (mr.mimeType || mime || "audio/mp4").split(";")[0] });
       if (blob.size < 1500) { row.querySelector(".st").textContent = "太短了，再錄一次"; return; }
       row.querySelector(".st").textContent = "存檔中…";
-      try {
-        await V.save(text, blob);
-        setState(row, text);
-        G.speak(text); // 回放一次剛錄的
-      } catch (e) { row.querySelector(".st").textContent = e.message || "存檔失敗"; }
+      try { await V.save(text, blob); } catch (e) { row.querySelector(".st").textContent = e.message || "存檔失敗"; return; }
+      setState(row, text);
+      // 回放一次剛錄的；被 iPad 擋住就請她按 ▶（真的點擊一定能播）
+      if (!(await V.playLocal(text))) row.querySelector(".st").textContent = "✓ 已存，按 ▶ 聽聽看";
     };
     mr.start();
     active.timer = setTimeout(stopRec, MAX_MS);
