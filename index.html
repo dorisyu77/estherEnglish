@@ -8,6 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="背單字">
 <meta name="theme-color" content="#ffd84d">
 <title>單字大冒險</title>
+<script>
+  // 季節背景：每年 12 月自動換聖誕版（首頁＋題目畫面），1/1 起自動換回。?season=xmas / ?season=none 可強制切換。
+  (function () {
+    var q = new URLSearchParams(location.search).get("season");
+    var season = q === "xmas" || q === "none" ? q : (new Date().getMonth() === 11 ? "xmas" : "none");
+    if (season === "xmas") document.documentElement.dataset.season = "xmas";
+  })();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -29,21 +37,31 @@
     </form>
   </section>
 
-  <!-- 首頁 -->
+  <!-- 首頁：草地小鎮（圖在 images/home/，見 prompts.md「首頁」） -->
   <section id="home" class="screen">
-    <h1>🌈 單字大冒險</h1>
-    <div class="home-bar">
-      <select id="weekSelect" aria-label="選擇週次"></select>
-      <div class="star-total">⭐ <span id="starTotal">0</span></div>
-      <button class="btn room-btn" id="btnRoom">🐾 我的小房間</button>
-      <div class="user-bar" id="userBar" hidden>👤 <b id="userName"></b><button class="btn alt small-btn" id="btnLogout">登出</button></div>
+    <div class="home-main">
+      <div class="home-sign"><h1>單字大冒險</h1></div>
+      <div class="home-bar">
+        <select id="weekSelect" aria-label="選擇週次"></select>
+        <div class="star-total">⭐ <span id="starTotal">0</span></div>
+        <div class="user-bar" id="userBar" hidden>👤 <b id="userName"></b><button class="btn alt small-btn" id="btnLogout">登出</button></div>
+      </div>
+      <div class="modes">
+        <button class="mode m0" data-mode="cards"><img class="ic" src="images/home/icon-cards.png" alt="" draggable="false"><b>單字卡</b><small>先認識</small></button>
+        <button class="mode m1" data-mode="listen"><img class="ic" src="images/home/icon-listen.png" alt="" draggable="false"><b>聽音選圖</b><small>聽聽看</small></button>
+        <button class="mode m2" data-mode="match"><img class="ic" src="images/home/icon-match.png" alt="" draggable="false"><b>翻牌配對</b><small>記憶力</small></button>
+        <button class="mode m3" data-mode="whack"><img class="ic" src="images/home/icon-whack.png" alt="" draggable="false"><b>打地鼠</b><small>手要快</small></button>
+        <button class="mode m4" data-mode="spell"><img class="ic" src="images/home/icon-spell.png" alt="" draggable="false"><b>拼字</b><small>挑戰</small></button>
+      </div>
     </div>
-    <div class="modes">
-      <button class="mode m0" data-mode="cards"><span class="ic">📖</span>單字卡<small>先認識</small></button>
-      <button class="mode m1" data-mode="listen"><span class="ic">👂</span>聽音選圖<small>聽聽看</small></button>
-      <button class="mode m2" data-mode="match"><span class="ic">🃏</span>翻牌配對<small>記憶力</small></button>
-      <button class="mode m3" data-mode="whack"><span class="ic">🔨</span>打地鼠<small>手要快</small></button>
-      <button class="mode m4" data-mode="spell"><span class="ic">🔤</span>拼字<small>挑戰</small></button>
+    <div class="home-yard">
+      <button class="room-btn" id="btnRoom">🐾 我的小房間</button>
+      <button class="home-house" id="homeHouse" aria-label="進小房間"><img alt="" draggable="false"></button>
+      <div class="home-pet" id="homePet">
+        <div class="pet-bubble" id="homeBubble"></div>
+        <button class="home-pet-btn" id="homePetBtn" aria-label="去找寵物"><div class="pet-sprite"></div><img class="pet-img" alt="" draggable="false"></button>
+        <button class="adopt-sign" id="homeAdopt" hidden>點我領養寵物 🐾</button>
+      </div>
     </div>
   </section>
 
@@ -93,6 +111,7 @@
           <button class="shop-tab active" data-tab="food">🍙 飼料</button>
           <button class="shop-tab" data-tab="clothes">👗 套裝</button>
           <button class="shop-tab" data-tab="decor">🪴 裝飾</button>
+          <button class="shop-tab" data-tab="xmas">🎄 聖誕</button>
         </div>
         <div class="shop-list" id="shopList"></div>
       </div>
