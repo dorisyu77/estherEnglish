@@ -17,7 +17,9 @@
  * 工作表 users（自動建立）：
  *   username | salt | passHash | token | stars | pet | mistakes | createdAt | updatedAt
  * - 密碼只存「加鹽 SHA-256 雜湊」，看不到也還原不了明碼。
- * - 忘記密碼：把那一列的 passHash 格子清空，下次用任何密碼登入就會設成新密碼。
+ * - 忘記密碼：試算表上方選單「單字遊戲 → 重設密碼」，輸入帳號和新密碼即可（試算表仍只存雜湊）。
+ *   或把那一列的 passHash 格子清空，下次用任何密碼登入就會設成新密碼。
+ * - 改帳號名稱：直接改 username 格子（大小寫不分）。
  * - 想直接改星星：改 stars 欄，小朋友下次開遊戲就會套用。
  */
 const SHEET_NAME = 'users';
@@ -104,6 +106,37 @@ function save(req) {
   if (req.mistakes != null) setCell(r, 'mistakes', jsonText(req.mistakes, '{}'));
   setCell(r, 'updatedAt', new Date());
   return { ok: true };
+}
+
+/* ---------- 試算表選單（管理者用） ---------- */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('單字遊戲')
+    .addItem('重設密碼', 'resetPasswordMenu')
+    .addItem('建立單字頁籤', 'setupWords')
+    .addToUi();
+}
+
+function resetPasswordMenu() {
+  const ui = SpreadsheetApp.getUi();
+  const r1 = ui.prompt('重設密碼', '要重設哪個帳號？', ui.ButtonSet.OK_CANCEL);
+  if (r1.getSelectedButton() !== ui.Button.OK) return;
+  const found = findRow(cleanName(r1.getResponseText()));
+  if (!found) { ui.alert('找不到這個帳號：' + r1.getResponseText()); return; }
+  const name = found.values[COL.username];
+  const r2 = ui.prompt('重設密碼', '幫「' + name + '」設定新密碼（至少 4 個字）：', ui.ButtonSet.OK_CANCEL);
+  if (r2.getSelectedButton() !== ui.Button.OK) return;
+  const password = r2.getResponseText();
+  if (password.length < 4) { ui.alert('密碼至少 4 個字，沒有修改'); return; }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const salt = Utilities.getUuid();
+    setCell(found.row, 'salt', salt);
+    setCell(found.row, 'passHash', hash(salt, password));
+  } finally {
+    lock.releaseLock();
+  }
+  ui.alert('已把「' + name + '」的密碼改好了，記得把新密碼告訴小朋友。');
 }
 
 /* ---------- 單字 ---------- */
