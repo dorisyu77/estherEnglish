@@ -287,7 +287,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .shop-item.big .si-ic img { transform: scale(1.5) translateY(6%); }
 .si-name { font-size: 18px; }
 .si-btn { font-size: 16px; background: var(--yellow); border-radius: 999px; padding: 3px 12px; margin-top: 2px; }
-.adopt { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: center; justify-content: center; z-index: 5; }
+.adopt { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: center; justify-content: center; z-index: 1000; } /* 要蓋過寵物（109）、拖曳中的裝飾（250）和換寵物按鈕（300） */
 .adopt.open { display: flex; }
 .adopt-box { background: #fff; color: #3b2f2f; border-radius: 32px; padding: 24px 28px; text-align: center; animation: pop .35s; max-width: 96vw; }
 .adopt-box h2 { margin: 0 0 12px; font-size: 32px; }
@@ -295,7 +295,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .adopt-card { display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(200px, 27vw); padding: 12px; border-radius: 24px; background: #fff7e0; font-size: 20px; box-shadow: var(--shadow); }
 .adopt-card img { width: 100%; height: auto; }
 .adopt-card.active { outline: 4px solid var(--ok); }
-.room-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #3b2f2f; color: #fff; padding: 12px 22px; border-radius: 999px; font-size: 22px; opacity: 0; pointer-events: none; z-index: 6; }
+.room-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #3b2f2f; color: #fff; padding: 12px 22px; border-radius: 999px; font-size: 22px; opacity: 0; pointer-events: none; z-index: 1001; }
 .room-toast.show { animation: bubble 2.4s ease forwards; }
 
 /* 登入／註冊 */

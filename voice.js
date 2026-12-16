@@ -20,13 +20,16 @@
     v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true); b.fill(128, 44);
     return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
   })();
+  // iPad Safari 只認 touchend／click 這類「真的點了」的事件（pointerdown 不算）。
+  // 第一次點的時候：同一個 Audio 播靜音、內建語音也唸一段無聲的，之後在 setTimeout 裡自動唸才不會被擋。
   let unlocked = false;
   const unlock = () => {
     if (unlocked) return; unlocked = true;
-    if (audio.src) return; // 已經在播了
+    if ("speechSynthesis" in window) { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch {} }
+    if (audio.src && !audio.paused) return; // 這一下點擊本來就在播了
     audio.src = silent; audio.play().catch(() => { unlocked = false; });
   };
-  addEventListener("pointerdown", unlock, { capture: true });
+  ["touchend", "click", "keydown"].forEach(ev => addEventListener(ev, unlock, { capture: true }));
 
   /* ---------- 錄音清單與下載 ---------- */
   const loadList = () => !hasApi() ? Promise.resolve() :
@@ -66,32 +69,37 @@
   const prefetch = texts => ready.then(() => texts.forEach(t => { const r = rec[key(t)]; if (r) fetchRec(r.id); }));
 
   /* ---------- 播放 ---------- */
+  // 重要：iPad 只允許「在點擊當下、同步」呼叫 audio.play()／speechSynthesis.speak()。
+  // 所以第一段一定要同步開始播（中間不能有 await），後面幾段接在 onended 之後播（同一個 Audio 已解鎖）。
   const timeout = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
-  // 這段文字要播什麼：{ src, from: "rec"|"kk" } 或 null（交給內建語音）
-  const sourceFor = async (t, wait = 1500) => {
+  // 不用等就知道的音源：已下載的錄音 → Kokoro mp3
+  const sourceNow = t => {
     const k = key(t), r = rec[k];
-    if (r) { const u = await timeout(fetchRec(r.id), wait); if (u) return { src: u, from: "rec" }; }
-    if (kk[k]) return { src: "audio/kk/" + kk[k], from: "kk" };
+    if (r && urls[r.id]) return urls[r.id];
+    if (kk[k]) return "audio/kk/" + kk[k];
     return null;
   };
   const playSrc = (src, my) => new Promise((res, rej) => {
     if (my !== seq) return res();
     const done = () => { audio.onended = audio.onerror = null; res(); };
     audio.onended = done; audio.onerror = () => { audio.onended = audio.onerror = null; rej(new Error("audio")); };
-    audio.src = src; audio.currentTime = 0;
+    audio.src = src;
     audio.play().catch(e => { audio.onended = audio.onerror = null; rej(e); });
   });
   const stop = () => { seq++; try { audio.pause(); } catch {} audio.onended = audio.onerror = null; };
+  const playOne = (t, tts, my) => {
+    const fallback = () => (my === seq ? tts(t) : undefined);
+    const now = sourceNow(t);
+    if (now) return playSrc(now, my).catch(fallback);
+    const r = rec[key(t)];
+    if (r) return timeout(fetchRec(r.id), 1500).then(u => my !== seq ? null : (u ? playSrc(u, my).catch(fallback) : fallback()));
+    return tts(t);
+  };
   // texts 依序唸；tts(text) 是內建語音、要回傳唸完的 Promise
-  const play = async (texts, tts) => {
-    stop(); const my = seq;
-    for (const t of texts.filter(Boolean)) {
-      if (my !== seq) return;
-      const s = await sourceFor(t);
-      if (my !== seq) return;
-      if (!s) { await tts(t); continue; }
-      try { await playSrc(s.src, my); } catch { if (my === seq) await tts(t); }
-    }
+  const play = (texts, tts) => {
+    stop(); const my = seq, list = texts.filter(Boolean);
+    const step = i => (i >= list.length || my !== seq) ? Promise.resolve() : Promise.resolve(playOne(list[i], tts, my)).then(() => step(i + 1));
+    return step(0);
   };
 
   /* ---------- 給錄音畫面用 ---------- */
