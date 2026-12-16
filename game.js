@@ -33,23 +33,22 @@
     voice = vs.find(v => /Samantha|Google US|Ava|Allison/i.test(v.name)) || vs[0] || null;
   };
   if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  const speak = (text, rate = 0.8) => {
-    if (!("speechSynthesis" in window)) return;
-    speechSynthesis.cancel();
+  // 內建語音唸一段，唸完才 resolve（最多等 8 秒，避免 iPad 偶爾不回 onend 卡住）
+  const tts = (text, rate = 0.8) => new Promise(res => {
+    if (!("speechSynthesis" in window)) return res();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-US"; u.rate = rate; if (voice) u.voice = voice;
+    const t = setTimeout(res, 8000); u.onend = u.onerror = () => { clearTimeout(t); res(); };
     speechSynthesis.speak(u);
-  };
-  // 依序唸多段（只在開頭打斷一次），例：先唸單字再唸句子
+  });
+  // 依序唸多段（只在開頭打斷一次），例：先唸單字再唸句子。
+  // 有錄音／Kokoro mp3 就播音檔（voice.js），沒有才用內建語音
   const speakSeq = (texts, rate = 0.8) => {
-    if (!("speechSynthesis" in window)) return;
-    speechSynthesis.cancel();
-    texts.filter(Boolean).forEach(t => {
-      const u = new SpeechSynthesisUtterance(t);
-      u.lang = "en-US"; u.rate = rate; if (voice) u.voice = voice;
-      speechSynthesis.speak(u);
-    });
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if (window.Voice) return Voice.play(texts, t => tts(t, rate));
+    texts.filter(Boolean).reduce((p, t) => p.then(() => tts(t, rate)), Promise.resolve());
   };
+  const speak = (text, rate = 0.8) => speakSeq([text], rate);
   let actx = null;
   const tone = (freqs, dur = 0.12, type = "sine") => {
     try {
@@ -109,7 +108,7 @@
   };
   const stage = () => $("#stage");
   const hud = html => { $("#hud").innerHTML = html; };
-  const stop = () => { roundId++; if (cleanup) { cleanup(); cleanup = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); };
+  const stop = () => { roundId++; if (cleanup) { cleanup(); cleanup = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); window.Voice && Voice.stop(); };
 
   const finish = (stars, text) => {
     stop(); addStars(stars); sfx.win();
@@ -348,7 +347,8 @@
   const sel = $("#weekSelect");
   WEEKS.forEach((wk, i) => { const o = h("option"); o.value = i; o.textContent = wk.title; sel.appendChild(o); });
   sel.value = Math.min(store.get("week", 0), WEEKS.length - 1);
-  const setWeek = () => { week = WEEKS[+sel.value]; words = week.words; store.set("week", +sel.value); preload(words); };
+  const weekTexts = () => [...new Set(words.flatMap(w => [w.en, sentenceFor(w)?.text]).filter(Boolean))];
+  const setWeek = () => { week = WEEKS[+sel.value]; words = week.words; store.set("week", +sel.value); preload(words); window.Voice && Voice.prefetch(weekTexts()); };
   sel.onchange = setWeek; setWeek();
   $("#starTotal").textContent = totalStars;
   document.querySelectorAll(".mode").forEach(b => b.onclick = () => start(b.dataset.mode));
@@ -363,5 +363,6 @@
     stars: () => totalStars,
     spend: n => { if (totalStars < n) return false; addStars(-n); return true; },
     sentences: () => words.map(w => sentenceFor(w)?.text || w.en),
+    weekTexts, weekTitle: () => week && week.title, speak,
   };
 })();

@@ -21,6 +21,11 @@
  *   或把那一列的 passHash 格子清空，下次用任何密碼登入就會設成新密碼。
  * - 改帳號名稱：直接改 username 格子（大小寫不分）。
  * - 想直接改星星：改 stars 欄，小朋友下次開遊戲就會套用。
+ *
+ * 錄音（遊戲首頁「🎙️ 錄音」）：存在你的 Google 雲端硬碟「單字大冒險-錄音」資料夾，一個字一個檔（檔名＝英文）。
+ * - 資料夾不用共用；遊戲只能透過這支腳本、而且要登入才能讀寫。
+ * - 想刪某個字的錄音：遊戲裡按 🗑，或直接在雲端硬碟把檔案丟到垃圾桶。
+ * - 加了錄音功能後第一次部署，會多要一個「Google 雲端硬碟」的授權。
  */
 const SHEET_NAME = 'users';
 const WORDS_SHEET = 'words';
@@ -35,6 +40,12 @@ function doGet() {
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, error: '資料格式錯誤' }); }
+  // 只讀的動作不用排隊（錄音一次會抓好幾個，排隊會很慢）
+  if (req.action === 'words') return json({ ok: true, weeks: readWords() });
+  if (req.action === 'voices' || req.action === 'voice') {
+    try { return json(req.action === 'voices' ? voices(req) : voice(req)); }
+    catch (err) { return json({ ok: false, error: '伺服器錯誤：' + err.message }); }
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -43,7 +54,7 @@ function doPost(e) {
       case 'login': return json(login(req));
       case 'load': return json(load(req));
       case 'save': return json(save(req));
-      case 'words': return json({ ok: true, weeks: readWords() });
+      case 'saveVoice': return json(saveVoice(req));
       default: return json({ ok: false, error: '未知的動作' });
     }
   } catch (err) {
@@ -106,6 +117,58 @@ function save(req) {
   if (req.mistakes != null) setCell(r, 'mistakes', jsonText(req.mistakes, '{}'));
   setCell(r, 'updatedAt', new Date());
   return { ok: true };
+}
+
+/* ---------- 錄音 ---------- */
+const VOICE_FOLDER = '單字大冒險-錄音';
+const VOICE_MIME = /^audio\/(mp4|x-m4a|aac|webm|ogg|mpeg)$/;
+const voiceKey = s => (/^[a-z0-9' ]{1,80}$/.test(String(s || '')) ? String(s) : '');
+function voiceFolder() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('voiceFolder');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const f = DriveApp.createFolder(VOICE_FOLDER);
+  props.setProperty('voiceFolder', f.getId());
+  return f;
+}
+const keyOf = file => file.getName().replace(/\.[a-z0-9]+$/, '');
+function voiceFiles(folder) {
+  const out = [], it = folder.getFiles();
+  while (it.hasNext()) out.push(it.next());
+  return out;
+}
+// 清單：[{ key, id, t }]
+function voices(req) {
+  if (!auth(req)) return { ok: false, error: '請重新登入', relogin: true };
+  return { ok: true, voices: voiceFiles(voiceFolder()).map(f => ({ key: keyOf(f), id: f.getId(), t: f.getLastUpdated().getTime() })) };
+}
+// 一段錄音：{ mime, data(base64) }；只給錄音資料夾裡的檔案
+function voice(req) {
+  if (!auth(req)) return { ok: false, error: '請重新登入', relogin: true };
+  let file;
+  try { file = DriveApp.getFileById(String(req.id || '')); } catch (e) { return { ok: false, error: '找不到錄音' }; }
+  const folderId = voiceFolder().getId(), parents = file.getParents();
+  let inFolder = false;
+  while (parents.hasNext()) if (parents.next().getId() === folderId) inFolder = true;
+  if (!inFolder || file.isTrashed()) return { ok: false, error: '找不到錄音' };
+  const blob = file.getBlob();
+  return { ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+}
+// 存（或 data 空白＝刪除）一個字的錄音；同一個字只留最新一份
+function saveVoice(req) {
+  if (!auth(req)) return { ok: false, error: '請重新登入', relogin: true };
+  const key = voiceKey(req.key);
+  if (!key) return { ok: false, error: '單字格式不對' };
+  const data = String(req.data || '');
+  if (data.length > 300000) return { ok: false, error: '錄音太長了' };
+  const mime = String(req.mime || '').split(';')[0];
+  if (data && !VOICE_MIME.test(mime)) return { ok: false, error: '錄音格式不支援' };
+  const folder = voiceFolder();
+  voiceFiles(folder).forEach(f => { if (keyOf(f) === key) f.setTrashed(true); });
+  if (!data) return { ok: true, deleted: true };
+  const ext = { 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3' }[mime] || '.m4a';
+  const file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, key + ext));
+  return { ok: true, voice: { key, id: file.getId(), t: file.getLastUpdated().getTime() } };
 }
 
 /* ---------- 試算表選單（管理者用） ---------- */

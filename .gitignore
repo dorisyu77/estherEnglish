@@ -1,3 +1,6 @@
 screenshots/
 figma-originals/
 .DS_Store
+tools/.venv/
+tools/models/
+__pycache__/

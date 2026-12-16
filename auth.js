@@ -59,8 +59,10 @@
     if (!started) {
       started = true;
       await wordsReady;
+      await loadScript("voice.js");
       await loadScript("game.js");
       await loadScript("room.js");
+      await loadScript("recorder.js");
     }
     document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === "home"));
   };
@@ -116,7 +118,7 @@
   document.querySelectorAll(".login-tab").forEach(b => b.onclick = () => setTab(b.dataset.tab));
   $("#btnLogout").onclick = () => logout(true);
 
-  window.Auth = { changed };
+  window.Auth = { changed, api, session: () => session };
 
   /* ---------- 開機 ---------- */
   (async () => {

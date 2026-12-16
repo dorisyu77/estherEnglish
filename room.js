@@ -399,7 +399,7 @@
   $("#homeAdopt").onclick = openRoom;
   $("#roomHome").onclick = goHome;
   // 從遊戲回首頁（game.js 的按鈕）也要讓寵物重新開始待機
-  ["#btnHome", "#btnBack"].forEach(id => $(id).addEventListener("click", () => setTimeout(renderHomePet, 0)));
+  ["#btnHome", "#btnBack", "#recHome"].forEach(id => $(id).addEventListener("click", () => setTimeout(renderHomePet, 0)));
   renderHomePet();
   $("#btnChangePet").onclick = () => { brainStop(); renderAdopt(); };
   $("#adoptClose").onclick = () => { $("#adopt").classList.remove("open"); brainStart(); };

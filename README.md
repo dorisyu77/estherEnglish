@@ -41,6 +41,17 @@
 - 網址加 `?season=xmas` 或 `?season=none` 可以強制切換。
 - 主畫面 App icon：12 月「加入主畫面」會拿到三隻寵物戴聖誕帽的版本，其他月份是一般版。iPad 只在加入當下抓 icon，要換請刪掉捷徑重新加入。
 
+## 發音
+- 播放順序：**媽媽錄音 → Kokoro AI 語音（audio/kk/）→ iPad 內建語音**。哪一層沒有這個字，就往下一層找。
+- 錄音：登入後，首頁帳號旁按「🎙️ 錄音」，逐字按 ● 錄、再按一次停止。
+  - 錄音存在你的 Google 雲端硬碟「單字大冒險-錄音」資料夾，不公開。
+  - 第一次用之前，要先把 `apps-script/Code.gs` 貼到 Apps Script，再部署成新版本，並同意「Google 雲端硬碟」授權。
+- Kokoro AI 語音：免費、開源，在 Mac 上產生 mp3。每週在試算表加了新字之後，跑一次再 push：
+  `tools/.venv/bin/python tools/kokoro-tts.py`（只會補還沒有的字）。
+  - 第一次安裝：`python3.14 -m venv tools/.venv && tools/.venv/bin/pip install --ignore-requires-python kokoro-onnx`。
+  - 模型放 `tools/models/`：`kokoro-v1.0.int8.onnx`、`voices-v1.0.bin`，來源是 kokoro-onnx 的 GitHub release `model-files-v1.0`。
+  - 這兩個資料夾都不進 git。
+
 ## 每週換單字：改試算表 `words` 頁籤（不用改程式、不用 push）
 - 一列一個字：`單元 | 句型 | 英文 | 中文 | emoji`，新單元直接往下加列；「單元」相同就是同一單元，遊戲裡最新的單元排最上面。
 - 「句型」該單元填一次就好（例 `I want to be a ___.`，母音開頭自動 an）；不需要就留空。片語也可以（`take out the trash`）。

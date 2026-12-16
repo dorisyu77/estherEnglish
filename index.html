@@ -52,7 +52,7 @@
       <div class="home-bar">
         <select id="weekSelect" aria-label="選擇週次"></select>
         <div class="star-total">⭐ <span id="starTotal">0</span></div>
-        <div class="user-bar" id="userBar" hidden>👤 <b id="userName"></b><button class="btn alt small-btn" id="btnLogout">登出</button></div>
+        <div class="user-bar" id="userBar" hidden>👤 <b id="userName"></b><button class="btn alt small-btn" id="btnRecord" hidden>🎙️ 錄音</button><button class="btn alt small-btn" id="btnLogout">登出</button></div>
       </div>
       <div class="modes">
         <button class="mode m0" data-mode="cards"><img class="ic" src="images/home/icon-cards.png" alt="" draggable="false"><b>單字卡</b><small>先認識</small></button>
@@ -81,6 +81,16 @@
       <div class="hud" id="hud"></div>
     </header>
     <main id="stage"></main>
+  </section>
+
+  <!-- 錄我的聲音（voice.js／recorder.js；錄音存 Google 雲端） -->
+  <section id="recorder" class="screen">
+    <header class="topbar">
+      <button class="btn-home" id="recHome" aria-label="回首頁">🏠</button>
+      <div class="title">🎙️ 錄我的聲音 <small id="recWeek"></small></div>
+    </header>
+    <p class="rec-tip">按 <b>●</b> 開始錄，再按一次停止（最多 6 秒）。錄好的字，遊戲會優先播你的聲音；沒錄的字用 AI 語音。</p>
+    <div class="rec-list" id="recList"></div>
   </section>
 
   <!-- 結算 -->

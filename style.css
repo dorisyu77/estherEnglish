@@ -321,3 +321,21 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .user-bar { display: flex; align-items: center; gap: 8px; font-size: 22px; background: #fff; color: #3b2f2f; padding: 6px 8px 6px 16px; border-radius: 999px; box-shadow: var(--shadow); }
 .user-bar[hidden] { display: none; }
 .small-btn { font-size: 18px; padding: 6px 16px; min-height: 40px; box-shadow: none; border: 2px solid #3b2f2f; }
+
+/* 錄我的聲音 */
+#recorder { background: #fdf8ec; color: #3b2f2f; --ink: #3b2f2f; }
+#recorder.active { height: 100vh; height: 100dvh; } /* 清單在畫面裡捲，不撐高整頁 */
+.rec-tip { font-size: 18px; margin: 0 0 12px; background: #fff; padding: 10px 16px; border-radius: 16px; box-shadow: var(--shadow); }
+.rec-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 24px; -webkit-overflow-scrolling: touch; }
+.rec-row { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 18px; padding: 8px 10px 8px 16px; box-shadow: var(--shadow); border: 3px solid transparent; }
+.rec-row.done { border-color: var(--green); }
+.rec-row.recording { border-color: var(--pink); background: #fff0f4; }
+.rec-row .txt { flex: 1; font-size: 22px; font-weight: bold; min-width: 0; overflow-wrap: anywhere; }
+.rec-row .txt small { display: block; font-size: 14px; font-weight: normal; color: #8a7a6a; }
+.rec-row .st { font-size: 15px; color: #8a7a6a; min-width: 64px; text-align: center; }
+.rec-row.done .st { color: #3f8f2a; font-weight: bold; }
+.rec-row button { width: 56px; height: 56px; border-radius: 16px; font-size: 26px; background: #fff7e0; box-shadow: 0 4px 0 rgba(0,0,0,.12); flex: none; }
+.rec-row button:disabled { opacity: .35; }
+.rec-row .rec-btn { background: var(--pink); color: #fff; }
+.rec-row.recording .rec-btn { animation: recPulse 1s ease-in-out infinite; }
+@keyframes recPulse { 50% { box-shadow: 0 0 0 8px rgba(255,143,171,.35); } } /* 只動光圈，按鈕本身不縮放，按停止才不會按空 */
